@@ -33,35 +33,82 @@ void main() {
       'the new categories and events are appended last, with their tags',
       () {
         const List<AnalyticsCategory> categories = AnalyticsCategory.values;
-        expect(categories[categories.length - 3], AnalyticsCategory.lifecycle);
-        expect(categories[categories.length - 2], AnalyticsCategory.onboarding);
-        expect(categories.last, AnalyticsCategory.knowledgePanel);
-        expect(AnalyticsCategory.lifecycle.tag, 'lifecycle');
-        expect(AnalyticsCategory.onboarding.tag, 'onboarding');
-        expect(AnalyticsCategory.knowledgePanel.tag, 'knowledge panel');
+        expect(categories.sublist(categories.length - 5), <AnalyticsCategory>[
+          AnalyticsCategory.lifecycle,
+          AnalyticsCategory.onboarding,
+          AnalyticsCategory.knowledgePanel,
+          AnalyticsCategory.navigation,
+          AnalyticsCategory.foodPreferences,
+        ]);
+        expect(AnalyticsCategory.navigation.tag, 'navigation');
+        expect(AnalyticsCategory.foodPreferences.tag, 'food preferences');
 
         const List<AnalyticsEvent> events = AnalyticsEvent.values;
-        expect(events[events.length - 3], AnalyticsEvent.appFirstOpen);
-        expect(events[events.length - 2], AnalyticsEvent.onboardingPageVisited);
-        expect(events.last, AnalyticsEvent.knowledgePanelOpen);
-        expect(AnalyticsEvent.appFirstOpen.tag, 'app first open');
-        expect(
-          AnalyticsEvent.appFirstOpen.category,
-          AnalyticsCategory.lifecycle,
-        );
-        expect(
-          AnalyticsEvent.onboardingPageVisited.tag,
-          'onboarding page visited',
-        );
-        expect(
-          AnalyticsEvent.onboardingPageVisited.category,
-          AnalyticsCategory.onboarding,
-        );
-        expect(AnalyticsEvent.knowledgePanelOpen.tag, 'knowledge panel open');
-        expect(
-          AnalyticsEvent.knowledgePanelOpen.category,
-          AnalyticsCategory.knowledgePanel,
-        );
+        expect(events.sublist(events.length - 11), <AnalyticsEvent>[
+          AnalyticsEvent.appFirstOpen,
+          AnalyticsEvent.onboardingPageVisited,
+          AnalyticsEvent.knowledgePanelOpen,
+          AnalyticsEvent.appOpen,
+          AnalyticsEvent.productPageTabSelected,
+          AnalyticsEvent.bottomTabSelected,
+          AnalyticsEvent.foodPreferenceSaved,
+          AnalyticsEvent.questionAnswered,
+          AnalyticsEvent.cameraPermissionRefused,
+          AnalyticsEvent.userListCreated,
+          AnalyticsEvent.userListProductAdded,
+        ]);
+
+        final Map<AnalyticsEvent, (String, AnalyticsCategory)> expected =
+            <AnalyticsEvent, (String, AnalyticsCategory)>{
+              AnalyticsEvent.appOpen: ('app open', AnalyticsCategory.lifecycle),
+              AnalyticsEvent.appFirstOpen: (
+                'app first open',
+                AnalyticsCategory.lifecycle,
+              ),
+              AnalyticsEvent.onboardingPageVisited: (
+                'onboarding page visited',
+                AnalyticsCategory.onboarding,
+              ),
+              AnalyticsEvent.knowledgePanelOpen: (
+                'knowledge panel open',
+                AnalyticsCategory.knowledgePanel,
+              ),
+              AnalyticsEvent.productPageTabSelected: (
+                'product page tab selected',
+                AnalyticsCategory.navigation,
+              ),
+              AnalyticsEvent.bottomTabSelected: (
+                'bottom tab selected',
+                AnalyticsCategory.navigation,
+              ),
+              AnalyticsEvent.foodPreferenceSaved: (
+                'food preference saved',
+                AnalyticsCategory.foodPreferences,
+              ),
+              AnalyticsEvent.questionAnswered: (
+                'question answered',
+                AnalyticsCategory.hungerGame,
+              ),
+              AnalyticsEvent.cameraPermissionRefused: (
+                'camera permission refused',
+                AnalyticsCategory.scanning,
+              ),
+              AnalyticsEvent.userListCreated: (
+                'user list created',
+                AnalyticsCategory.list,
+              ),
+              AnalyticsEvent.userListProductAdded: (
+                'product added to user list',
+                AnalyticsCategory.list,
+              ),
+            };
+        expected.forEach((
+          AnalyticsEvent event,
+          (String, AnalyticsCategory) tagAndCategory,
+        ) {
+          expect(event.tag, tagAndCategory.$1, reason: event.name);
+          expect(event.category, tagAndCategory.$2, reason: event.name);
+        });
       },
     );
   });
@@ -86,6 +133,72 @@ void main() {
       final Map<String, String> event = MatomoTracker.instance.queue.single;
       expect(event['e_c'], 'knowledge panel');
       expect(event['e_a'], 'nutriscore');
+    });
+  });
+
+  group('trackAppOpen', () {
+    List<Map<String, String>> appOpenEvents() => MatomoTracker.instance.queue
+        .where((Map<String, String> event) => event['e_n'] == 'appOpen')
+        .toList();
+
+    test(
+      'a cold start after consent fires one event with dimensions',
+      () async {
+        await userPreferences.setLastVisitedOnboardingPage(
+          OnboardingPage.WELCOME,
+        );
+
+        ProductQuery.setLanguage(null, userPreferences, languageCode: 'de');
+        AnalyticsHelper.trackAppOpen(userPreferences);
+
+        final List<Map<String, String>> events = appOpenEvents();
+        expect(events, hasLength(1));
+        expect(events.single['e_c'], 'lifecycle');
+        expect(events.single['dimension1'], 'de');
+        expect(events.single['dimension4'], isNotEmpty);
+      },
+    );
+
+    test('a return after 30 minutes or more fires', () async {
+      await userPreferences.setLastVisitedOnboardingPage(
+        OnboardingPage.WELCOME,
+      );
+
+      AnalyticsHelper.trackAppOpen(
+        userPreferences,
+        backgroundedFor: const Duration(minutes: 30),
+      );
+      AnalyticsHelper.trackAppOpen(
+        userPreferences,
+        backgroundedFor: const Duration(hours: 2),
+      );
+
+      expect(appOpenEvents(), hasLength(2));
+    });
+
+    test('a return after less than 30 minutes fires nothing', () async {
+      await userPreferences.setLastVisitedOnboardingPage(
+        OnboardingPage.WELCOME,
+      );
+
+      AnalyticsHelper.trackAppOpen(
+        userPreferences,
+        backgroundedFor: const Duration(minutes: 29, seconds: 59),
+      );
+
+      expect(appOpenEvents(), isEmpty);
+    });
+
+    test('nothing fires before consent', () async {
+      await userPreferences.resetOnboarding();
+
+      AnalyticsHelper.trackAppOpen(userPreferences);
+      AnalyticsHelper.trackAppOpen(
+        userPreferences,
+        backgroundedFor: const Duration(hours: 2),
+      );
+
+      expect(appOpenEvents(), isEmpty);
     });
   });
 

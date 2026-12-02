@@ -126,6 +126,11 @@ class _TagLineItemNewsItem {
     required this.currency,
     required this.donationAmounts,
     required this.donationScansPerUnit,
+    required this.count,
+    required this.donationReminderEvery,
+    required this.donationAbNewPercent,
+    required this.donationStripHideDays,
+    this.donationOffers,
     this.minLaunches,
     this.startDate,
     this.endDate,
@@ -161,7 +166,12 @@ class _TagLineItemNewsItem {
       goal = json['goal'] as num?,
       currency = json['currency'],
       donationAmounts = DonationOffer.feedList<num>(json['donation_amounts']),
+      donationOffers = _parseDonationOffers(json['donation_offers']),
       donationScansPerUnit = json['donation_scans_per_unit'] as num?,
+      count = json['count'] as num?,
+      donationReminderEvery = json['donation_reminder_every'] as num?,
+      donationAbNewPercent = json['donation_ab_new_percent'] as num?,
+      donationStripHideDays = json['donation_strip_hide_days'] as num?,
       startDate = DateTime.tryParse(json['start_date']),
       endDate = DateTime.tryParse(json['end_date']),
       minVersion = json['min_version'],
@@ -183,7 +193,40 @@ class _TagLineItemNewsItem {
   final num? goal;
   final String? currency;
   final List<num>? donationAmounts;
+  final Map<String, List<int>>? donationOffers;
   final num? donationScansPerUnit;
+  final num? count;
+  final num? donationReminderEvery;
+  final num? donationAbNewPercent;
+  final num? donationStripHideDays;
+
+  static Map<String, List<int>>? _parseDonationOffers(dynamic value) {
+    if (value is! Map) {
+      return null;
+    }
+    final Map<String, List<int>> result = <String, List<int>>{};
+    for (final MapEntry<dynamic, dynamic> entry in value.entries) {
+      final String code = entry.key.toString().toUpperCase().trim();
+      if (code.length != 3) {
+        continue;
+      }
+      List<num>? rawAmounts;
+      final Object? val = entry.value;
+      if (val is List<dynamic>) {
+        rawAmounts = DonationOffer.feedList<num>(val);
+      } else if (val is Map<dynamic, dynamic>) {
+        final Object? amountsVal = val['amounts'];
+        if (amountsVal is List<dynamic>) {
+          rawAmounts = DonationOffer.feedList<num>(amountsVal);
+        }
+      }
+      final List<int> amounts = DonationOffer.ladder(rawAmounts);
+      if (amounts.isNotEmpty && amounts.every((int a) => a > 0)) {
+        result[code] = amounts;
+      }
+    }
+    return result.isEmpty ? null : result;
+  }
 
   _TagLineItemNewsTranslation loadTranslation(String locale) {
     _TagLineItemNewsTranslation? translation;
@@ -223,7 +266,12 @@ class _TagLineItemNewsItem {
       goal: goal,
       currency: currency,
       donationAmounts: donationAmounts,
+      donationOffers: donationOffers,
       donationScansPerUnit: donationScansPerUnit,
+      count: count,
+      donationReminderEvery: donationReminderEvery,
+      donationAbNewPercent: donationAbNewPercent,
+      donationStripHideDays: donationStripHideDays,
       donationWhereItGoes: translation.donationWhereItGoes,
       image: translation.image?.overridesContent == true
           ? translation.image?.toTagLineImage()
@@ -247,7 +295,12 @@ class _TagLineItemNewsItem {
     num? goal,
     String? currency,
     List<num>? donationAmounts,
+    Map<String, List<int>>? donationOffers,
     num? donationScansPerUnit,
+    num? count,
+    num? donationReminderEvery,
+    num? donationAbNewPercent,
+    num? donationStripHideDays,
   }) {
     return _TagLineItemNewsItem._(
       id: id,
@@ -264,7 +317,14 @@ class _TagLineItemNewsItem {
       goal: goal ?? this.goal,
       currency: currency ?? this.currency,
       donationAmounts: donationAmounts ?? this.donationAmounts,
+      donationOffers: donationOffers ?? this.donationOffers,
       donationScansPerUnit: donationScansPerUnit ?? this.donationScansPerUnit,
+      count: count ?? this.count,
+      donationReminderEvery:
+          donationReminderEvery ?? this.donationReminderEvery,
+      donationAbNewPercent: donationAbNewPercent ?? this.donationAbNewPercent,
+      donationStripHideDays:
+          donationStripHideDays ?? this.donationStripHideDays,
     );
   }
 }

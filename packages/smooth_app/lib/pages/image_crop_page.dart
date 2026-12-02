@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:app_settings/app_settings.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:openfoodfacts/openfoodfacts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -36,29 +36,25 @@ class ImagePickerConstants {
   /// Good enough for 8"x10" prints (something like A4 sheet).
   ///
   /// cf. https://www.adobe.com/fr/creativecloud/photography/discover/standard-photo-sizes.html?msockid=0619d51777586f491e57c06c76ec6e77
-  static const num maxSize = 3000;
-
-  /// In case [maxSize] was too big.
-  static const num maxSizeFallback = 2000;
+  static const double maxSize = 3000;
 
   // According to https://github.com/openfoodfacts/smooth-app/issues/7773,
   // Android doesn't deal correctly with quality or max size parameters, which
   // causes memory crashes.
   static int? get imagePickerQuality =>
-      Platform.isAndroid ? null : ImagePickerConstants.imageQuality;
+      Platform.isAndroid ? null : imageQuality;
 
-  static double? get imagePickerMaxSize =>
-      Platform.isAndroid ? null : ImagePickerConstants.maxSize.toDouble();
+  static double? get imagePickerMaxSize => Platform.isAndroid ? null : maxSize;
 }
 
 /// Safely picks an image file from gallery or camera, regarding access denied.
 Future<XFile?> pickImageFile(
-  final BuildContext context, {
-  final UserPictureSource? forcedSource,
+  BuildContext context, {
+  UserPictureSource? forcedSource,
 }) async {
   /// Picks an image file from gallery or camera.
   Future<XFile?> innerPickImageFile(
-    final BuildContext context, {
+    BuildContext context, {
     bool ignorePlatformException = false,
   }) async {
     final UserPictureSource? source;
@@ -73,7 +69,7 @@ Future<XFile?> pickImageFile(
     final ImagePicker picker = ImagePicker();
     if (source == UserPictureSource.GALLERY) {
       try {
-        return picker.pickImage(
+        return await picker.pickImage(
           imageQuality: ImagePickerConstants.imagePickerQuality,
           maxHeight: ImagePickerConstants.imagePickerMaxSize,
           maxWidth: ImagePickerConstants.imagePickerMaxSize,
@@ -100,7 +96,7 @@ Future<XFile?> pickImageFile(
   }
 
   try {
-    return innerPickImageFile(context);
+    return await innerPickImageFile(context);
   } on PhotoAccessDenied catch (_) {
     if (!context.mounted) {
       return null;
@@ -119,7 +115,7 @@ Future<XFile?> pickImageFile(
 
 /// Returns the picture source selected by the user.
 Future<UserPictureSource?> _getUserPictureSource(
-  final BuildContext context,
+  BuildContext context,
 ) async {
   if (!CameraHelper.hasACamera) {
     return UserPictureSource.GALLERY;
@@ -225,7 +221,7 @@ class _ImageSourcePickerState extends State<_ImageSourcePicker> {
                       activeColor: Theme.of(context).primaryColor,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       value: rememberChoice,
-                      onChanged: (final bool? value) =>
+                      onChanged: (bool? value) =>
                           setState(() => rememberChoice = value ?? false),
                     ),
                   ),
@@ -306,13 +302,13 @@ class _ImageSourceButton extends StatelessWidget {
 
 /// Lets the user pick a new product picture, crop it, and save it.
 Future<CropParameters?> confirmAndUploadNewPicture(
-  final BuildContext context, {
-  required final ImageField imageField,
-  required final String barcode,
-  required final ProductType? productType,
-  required final OpenFoodFactsLanguage language,
-  required final bool isLoggedInMandatory,
-  final UserPictureSource? forcedSource,
+  BuildContext context, {
+  required ImageField imageField,
+  required String barcode,
+  required ProductType? productType,
+  required OpenFoodFactsLanguage language,
+  required bool isLoggedInMandatory,
+  UserPictureSource? forcedSource,
 }) async => confirmAndUploadNewImage(
   context,
   cropHelper: ProductCropNewHelper(
@@ -327,10 +323,10 @@ Future<CropParameters?> confirmAndUploadNewPicture(
 
 /// Lets the user pick a picture, crop it, and save it.
 Future<CropParameters?> confirmAndUploadNewImage(
-  final BuildContext context, {
-  required final CropHelper cropHelper,
-  required final bool isLoggedInMandatory,
-  final UserPictureSource? forcedSource,
+  BuildContext context, {
+  required CropHelper cropHelper,
+  required bool isLoggedInMandatory,
+  UserPictureSource? forcedSource,
 }) async {
   final XFile? fullPhoto = await pickImageFile(
     context,
@@ -359,7 +355,7 @@ Future<CropParameters?> confirmAndUploadNewImage(
   );
 }
 
-Future<bool?> _onGalleryAccessDenied(final BuildContext context) {
+Future<bool?> _onGalleryAccessDenied(BuildContext context) {
   return showDialog<bool>(
     context: context,
     builder: (BuildContext context) {
@@ -391,9 +387,9 @@ Future<bool?> _onGalleryAccessDenied(final BuildContext context) {
 
 /// Downloads an image URL into a file, with a dialog.
 Future<File?> downloadImageUrl(
-  final BuildContext context,
-  final String? imageUrl,
-  final DaoInt daoInt,
+  BuildContext context,
+  String? imageUrl,
+  DaoInt daoInt,
 ) async {
   final AppLocalizations appLocalizations = AppLocalizations.of(context);
   if (imageUrl == null) {
